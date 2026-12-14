@@ -4,8 +4,10 @@ import zlib from 'node:zlib'
 const R = 14
 const LINES = [[115, 190, 215], [115, 256, 215], [115, 322, 175]]
 const BARS = [[265, 40], [309, 84], [353, 112], [397, 60]]
-const A = [13, 148, 136]
-const B = [6, 78, 59]
+const A = [251, 146, 60]
+const M = [244, 63, 94]
+const B = [159, 18, 57]
+const GLOW = 0.22
 
 function segD(px, py, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay
@@ -27,7 +29,11 @@ function inRound(x, y, r) {
 function bg(x, y) {
   let t = (x + y) / 1024
   t = t < 0 ? 0 : t > 1 ? 1 : t
-  return [0, 1, 2].map((i) => A[i] + (B[i] - A[i]) * t)
+  const lo = t < 0.5
+  const u = lo ? t * 2 : (t - 0.5) * 2
+  const c = [0, 1, 2].map((i) => (lo ? A[i] + (M[i] - A[i]) * u : M[i] + (B[i] - M[i]) * u))
+  const g = Math.max(0, 1 - Math.hypot(x - 150, y - 110) / 380) * GLOW
+  return c.map((v) => v + (255 - v) * g)
 }
 function render(size, o) {
   const buf = Buffer.alloc(size * size * 4)
@@ -77,7 +83,7 @@ function svg(o) {
   const rect = o.round ? '<rect width="512" height="512" rx="112" fill="url(#g)"/>' : '<rect width="512" height="512" fill="url(#g)"/>'
   const ln = (a, b, c, d) => '<line x1="' + a + '" y1="' + b + '" x2="' + c + '" y2="' + d + '"/>'
   const sh = LINES.map(([a, b, c]) => ln(a, b, c, b)).join('') + BARS.map(([x, h]) => ln(x, 256 - h, x, 256 + h)).join('')
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d9488"/><stop offset="1" stop-color="#064e3b"/></linearGradient></defs>' + rect + '<g transform="translate(256 256) scale(' + o.scale + ') translate(-256 -256)" stroke="#fff" stroke-width="28" stroke-linecap="round" fill="none">' + sh + '</g></svg>\n'
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fb923c"/><stop offset="0.5" stop-color="#f43f5e"/><stop offset="1" stop-color="#9f1239"/></linearGradient><radialGradient id="h" cx="0.3" cy="0.22" r="0.75"><stop offset="0" stop-color="#fff" stop-opacity="0.24"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>' + rect + rect.replace('url(#g)', 'url(#h)') + '<g transform="translate(256 256) scale(' + o.scale + ') translate(-256 -256)" stroke="#fff" stroke-width="28" stroke-linecap="round" fill="none">' + sh + '</g></svg>\n'
 }
 const out = (f, d) => { fs.writeFileSync('public/' + f, d); console.log('wrote', f) }
 const std = { round: true, scale: 1 }
